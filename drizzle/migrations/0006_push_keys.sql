@@ -1,0 +1,1 @@
+ALTER TABLE public.push_subscriptions ADD COLUMN p256dh text NOT NULL DEFAULT '', ADD COLUMN auth text NOT NULL DEFAULT '';

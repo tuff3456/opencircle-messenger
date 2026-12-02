@@ -3,6 +3,8 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useServerFn } from "@tanstack/react-start";
+import { pushPending } from "@/lib/push.functions";
 import { db, supabase, uploadFile, kindForFile, type Conversation, type Message, type Profile } from "@/lib/db";
 import { useAuth } from "@/lib/auth";
 import { Avatar, AttachmentView, useSigned } from "./Media";
@@ -91,10 +93,11 @@ export function ChatView({ conv, onBack, onDeleted }: { conv: Conversation; onBa
   }, [msgs, byId, extraProfiles]);
   const who = (id: string) => byId[id] ?? extraProfiles[id];
 
+  const pushNow = useServerFn(pushPending);
   async function sendMsg(fields: Partial<Message>) {
     if (profile?.banned) { toast.error("You are banned."); return; }
     const { error } = await db.from("messages").insert({ conversation_id: conv.id, sender_id: me, ...fields });
-    if (error) toast.error(error.message);
+    if (error) toast.error(error.message); else void pushNow().catch(() => {});
   }
   async function sendText(e: React.FormEvent) {
     e.preventDefault();

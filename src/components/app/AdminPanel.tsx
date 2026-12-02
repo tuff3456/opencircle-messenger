@@ -7,6 +7,9 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { db, supabase, type Conversation, type Profile } from "@/lib/db";
 import { useAuth } from "@/lib/auth";
+import { useServerFn } from "@tanstack/react-start";
+import { pushPending } from "@/lib/push.functions";
+
 import { Avatar } from "./Media";
 import { useApp } from "./AppContext";
 import { AdminPasswordDialog, type PasswordTarget } from './AdminPasswordDialog';
@@ -16,6 +19,7 @@ import { OnlineStatus } from './Presence';
 export function AdminPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { user } = useAuth();
   const app = useApp();
+  const pushNow = useServerFn(pushPending);
   const [users, setUsers] = useState<Profile[]>([]);
   const [admins, setAdmins] = useState<string[]>([]);
   const [convs, setConvs] = useState<Conversation[]>([]);
@@ -133,7 +137,7 @@ export function AdminPanel({ open, onClose }: { open: boolean; onClose: () => vo
               if (!annText.trim() || !user) return;
               const opts = pollOpts.split(",").map((s) => s.trim()).filter(Boolean);
               const { error } = await db.from("announcements").insert({ author_id: user.id, content: annText.trim(), poll_options: opts.length >= 2 ? opts : null });
-              if (error) toast.error(error.message); else { setAnnText(""); setPollOpts(""); toast.success("Sent to everyone"); load(); }
+              if (error) toast.error(error.message); else { void pushNow().catch(() => {}); setAnnText(""); setPollOpts(""); toast.success("Sent to everyone"); load(); }
             }}>Send to all users</Button>
             {anns.map((a) => (
               <div key={a.id} className="flex items-center gap-2 rounded-lg bg-muted p-2 text-sm">

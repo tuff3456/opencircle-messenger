@@ -20,6 +20,7 @@ export type Database = {
           option_index: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           announcement_id: string
           option_index: number
@@ -48,6 +49,7 @@ export type Database = {
           id: string
           poll_options: Json | null
         }
+        ComputedFields: never
         Insert: {
           author_id: string
           content: string
@@ -73,6 +75,7 @@ export type Database = {
           started_by: string
           video: boolean
         }
+        ComputedFields: never
         Insert: {
           conversation_id: string
           created_at?: string
@@ -105,6 +108,7 @@ export type Database = {
           joined_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           conversation_id: string
           joined_at?: string
@@ -147,6 +151,7 @@ export type Database = {
           members_edit_name: boolean
           name: string | null
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           background_url?: string | null
@@ -185,6 +190,7 @@ export type Database = {
           requester_id: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           addressee_id: string
           created_at?: string
@@ -229,6 +235,7 @@ export type Database = {
           poll_options: Json | null
           sender_id: string
         }
+        ComputedFields: never
         Insert: {
           attachment_name?: string | null
           attachment_url?: string | null
@@ -277,16 +284,19 @@ export type Database = {
           created_at: string
           id: string
           kind: string
+          pushed_at: string | null
           read_at: string | null
           title: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           body?: string
           conversation_id?: string | null
           created_at?: string
           id?: string
           kind: string
+          pushed_at?: string | null
           read_at?: string | null
           title: string
           user_id: string
@@ -297,6 +307,7 @@ export type Database = {
           created_at?: string
           id?: string
           kind?: string
+          pushed_at?: string | null
           read_at?: string | null
           title?: string
           user_id?: string
@@ -326,6 +337,7 @@ export type Database = {
           status: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -348,6 +360,7 @@ export type Database = {
           option_index: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           message_id: string
           option_index: number
@@ -376,6 +389,7 @@ export type Database = {
           id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           author_id: string
           created_at?: string
@@ -406,6 +420,7 @@ export type Database = {
           status: string | null
           username: string
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           banned?: boolean
@@ -434,6 +449,34 @@ export type Database = {
         }
         Relationships: []
       }
+      push_subscriptions: {
+        Row: {
+          auth: string
+          created_at: string
+          endpoint: string
+          id: string
+          p256dh: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          auth?: string
+          created_at?: string
+          endpoint: string
+          id?: string
+          p256dh?: string
+          user_id: string
+        }
+        Update: {
+          auth?: string
+          created_at?: string
+          endpoint?: string
+          id?: string
+          p256dh?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       review_delete_requests: {
         Row: {
           created_at: string
@@ -443,6 +486,7 @@ export type Database = {
           review_id: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -478,6 +522,7 @@ export type Database = {
           rating: number
           target_id: string
         }
+        ComputedFields: never
         Insert: {
           author_id: string
           content?: string
@@ -511,12 +556,50 @@ export type Database = {
           },
         ]
       }
+      site_sections: {
+        Row: {
+          color: string
+          created_at: string
+          created_by: string
+          icon: string
+          id: string
+          position: number
+          subtitle: string
+          title: string
+          url: string
+        }
+        ComputedFields: never
+        Insert: {
+          color?: string
+          created_at?: string
+          created_by: string
+          icon?: string
+          id?: string
+          position?: number
+          subtitle?: string
+          title: string
+          url: string
+        }
+        Update: {
+          color?: string
+          created_at?: string
+          created_by?: string
+          icon?: string
+          id?: string
+          position?: number
+          subtitle?: string
+          title?: string
+          url?: string
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           id: string
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           role: Database["public"]["Enums"]["app_role"]
@@ -528,6 +611,130 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      video_comments: {
+        Row: {
+          author_id: string
+          content: string
+          created_at: string
+          id: string
+          video_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          author_id: string
+          content: string
+          created_at?: string
+          id?: string
+          video_id: string
+        }
+        Update: {
+          author_id?: string
+          content?: string
+          created_at?: string
+          id?: string
+          video_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "video_comments_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "video_comments_video_id_fkey"
+            columns: ["video_id"]
+            isOneToOne: false
+            referencedRelation: "videos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      video_likes: {
+        Row: {
+          user_id: string
+          video_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          user_id: string
+          video_id: string
+        }
+        Update: {
+          user_id?: string
+          video_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "video_likes_video_id_fkey"
+            columns: ["video_id"]
+            isOneToOne: false
+            referencedRelation: "videos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      video_saves: {
+        Row: {
+          created_at: string
+          user_id: string
+          video_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          user_id: string
+          video_id: string
+        }
+        Update: {
+          created_at?: string
+          user_id?: string
+          video_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "video_saves_video_id_fkey"
+            columns: ["video_id"]
+            isOneToOne: false
+            referencedRelation: "videos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      videos: {
+        Row: {
+          author_id: string
+          caption: string
+          created_at: string
+          id: string
+          video_path: string
+        }
+        ComputedFields: never
+        Insert: {
+          author_id: string
+          caption?: string
+          created_at?: string
+          id?: string
+          video_path: string
+        }
+        Update: {
+          author_id?: string
+          caption?: string
+          created_at?: string
+          id?: string
+          video_path?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "videos_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Views: {
@@ -548,8 +755,9 @@ export type Database = {
         Returns: boolean
       }
       is_member: { Args: { _conv: string; _user: string }; Returns: boolean }
+      is_site_owner: { Args: { _user_id: string }; Returns: boolean }
       people_you_may_know: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           avatar_url: string
           display_name: string
@@ -558,7 +766,7 @@ export type Database = {
           username: string
         }[]
       }
-      touch_presence: { Args: never; Returns: undefined }
+      touch_presence: { Args: Record<PropertyKey, never>; Returns: undefined }
     }
     Enums: {
       app_role: "admin" | "user"

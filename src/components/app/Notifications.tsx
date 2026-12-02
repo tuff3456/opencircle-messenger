@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { db, supabase } from '@/lib/db';
 import { readPreferences, playNotification } from '@/lib/preferences';
 import { useAuth } from '@/lib/auth';
+import { enableDevicePush, pushSupported } from '@/lib/device-push';
 
 type Notice = { id: string; title: string; body: string; kind: 'message' | 'call' | 'announcement'; conversation_id: string | null; read_at: string | null; created_at: string };
 export function Notifications({ activeId, onOpen, onSettings }: { activeId: string | null; onOpen: (conversationId: string | null) => void; onSettings: () => void }) {
@@ -41,6 +42,8 @@ export function Notifications({ activeId, onOpen, onSettings }: { activeId: stri
       }).subscribe();
     return () => { live = false; void supabase.removeChannel(ch); };
   }, [user?.id]);
+  const [deviceOn, setDeviceOn] = useState(false);
+  useEffect(() => { if (user && pushSupported()) void enableDevicePush(user.id, false).then(e => setDeviceOn(!e)); }, [user?.id]);
   const unread = items.filter(item => !item.read_at).length;
   async function mark(id?: string) {
     if (!user) return;
@@ -53,7 +56,7 @@ export function Notifications({ activeId, onOpen, onSettings }: { activeId: stri
   return <>
     <Button variant="ghost" size="icon" className="relative shrink-0" aria-label={`Notifications${unread ? ` (${unread} unread)` : ''}`} title="Notifications" onClick={() => setOpen(true)}><Bell className="size-4" />{unread > 0 && <span className="absolute -top-1 -right-1 rounded-full bg-primary text-primary-foreground min-w-4 px-1 text-[10px]">{unread > 99 ? '99+' : unread}</span>}</Button>
     <Dialog open={open} onOpenChange={setOpen}><DialogContent className="max-h-[85vh] overflow-y-auto"><DialogHeader><DialogTitle>Notifications</DialogTitle></DialogHeader>
-      <div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" disabled={!unread} onClick={() => void mark()}><CheckCheck className="size-4" />Mark all read</Button><Button size="sm" variant="outline" onClick={() => { setOpen(false); onSettings(); }}>Alert settings</Button></div>
+      <div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" disabled={!unread} onClick={() => void mark()}><CheckCheck className="size-4" />Mark all read</Button><Button size="sm" variant="outline" onClick={() => { setOpen(false); onSettings(); }}>Alert settings</Button><Button size="sm" variant={deviceOn ? 'secondary' : 'default'} onClick={async () => { if (!user) return; const e = await enableDevicePush(user.id, true); if (e) toast.error(e); else { setDeviceOn(true); toast.success('Device notifications are on for this device'); } }}><Bell className="size-4" />{deviceOn ? 'Device notifications on' : 'Turn on device notifications'}</Button></div>
       {error && <p role="alert" className="text-destructive text-sm">{error}</p>}
       {!items.length && !error && <p className="py-6 text-sm text-muted-foreground text-center">No notifications yet.</p>}
       <div className="divide-y divide-border">{items.map(item => {

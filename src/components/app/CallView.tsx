@@ -4,6 +4,9 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { db, supabase, type Profile } from "@/lib/db";
 import { useAuth } from "@/lib/auth";
+import { useServerFn } from "@tanstack/react-start";
+import { pushPending } from "@/lib/push.functions";
+
 import { SOUNDS, VOICES, VoicePipeline, type VoiceId } from "@/lib/voice";
 import { Avatar } from "./Media";
 import { Switch } from '@/components/ui/switch';
@@ -44,6 +47,9 @@ function Tile({ stream, name, avatar, muted, mirrored, hasVideo }: { stream: Med
 export function CallView({ conversationId, title, onLeave }: { conversationId: string; title: string; onLeave: () => void }) {
   const { user, profile } = useAuth();
   const me = user?.id ?? '';
+  const pushFn = useServerFn(pushPending);
+  const pushRef = useRef(pushFn);
+  pushRef.current = pushFn;
   const [peers, setPeers] = useState<Record<string, Peer>>({});
   const [profiles, setProfiles] = useState<Record<string, Profile>>({});
   const [muted, setMuted] = useState(false);
@@ -117,6 +123,7 @@ export function CallView({ conversationId, title, onLeave }: { conversationId: s
       else {
         const { data } = await db.from("calls").insert({ conversation_id: conversationId, started_by: me }).select("id").single();
         callIdRef.current = data?.id ?? null;
+        void pushRef.current().catch(() => {});
       }
 
       const ch = supabase.channel(`call-${conversationId}`, { config: { broadcast: { self: false }, presence: { key: me } } });
