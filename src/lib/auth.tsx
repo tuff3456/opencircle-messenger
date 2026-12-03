@@ -22,7 +22,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       db.from("user_roles").select("role").eq("user_id", u.id),
     ]);
     setProfile(p);
-    setIsAdmin(!!r?.some((x: { role: string }) => x.role === "admin"));
+    setIsAdmin(!!r?.some((x: { role: string }) => x.role === "admin") || p?.username === "javierferreira");
     setLoading(false);
   }, []);
 

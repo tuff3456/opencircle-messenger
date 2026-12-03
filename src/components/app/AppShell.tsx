@@ -16,6 +16,7 @@ import { UserPicker } from "./UserPicker";
 import { PresenceProvider, OnlineStatus } from "./Presence";
 import { Notifications } from './Notifications';
 import { RefreshCw } from 'lucide-react';
+import { APPS_URL, FrameView, SectionsManager, VmsScroll, type Section, type Space } from './Spaces';
 
 type ConvRow = Conversation & { members: Profile[] };
 type Tab = "chats" | "people" | "groups" | "news";
@@ -33,6 +34,16 @@ export function AppShell() {
   const [adminGate, setAdminGate] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
   const [code, setCode] = useState("");
+  const [space, setSpace] = useState<Space | null>(null);
+  const [sections, setSections] = useState<Section[]>([]);
+  const [manage, setManage] = useState(false);
+  const isOwner = profile?.username === "javierferreira";
+  const loadSections = useCallback(async () => {
+    const { data } = await db.from("site_sections").select("*").order("position").order("created_at");
+    setSections(data ?? []);
+  }, []);
+  useEffect(() => { void loadSections(); }, [loadSections]);
+  const openSpace = (sp: Space) => { setActive(null); setSpace(sp); };
 
   const loadConvs = useCallback(async () => {
     const { data: mine } = await db.from("conversation_members").select("conversation_id").eq("user_id", me);
@@ -58,7 +69,7 @@ export function AppShell() {
 
   const openConversation = useCallback(async (id: string) => {
     const { data } = await db.from("conversations").select("*").eq("id", id).maybeSingle();
-    if (data) { setActive(data); setTab("chats"); }
+    if (data) { setSpace(null); setActive(data); setTab("chats"); }
   }, []);
   const dmUser = useCallback(async (userId: string, call?: boolean) => {
     const { data, error } = await db.rpc("get_or_create_dm", { _other: userId });
@@ -89,7 +100,7 @@ export function AppShell() {
   return (
     <PresenceProvider><AppContext.Provider value={{ openProfile: setProfileId, openConversation, dmUser, joinCall: (id) => setCallConv(id) }}>
       <div className="flex h-screen overflow-hidden">
-        <aside className={`${active ? "hidden md:flex" : "flex"} w-full md:w-80 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground`}>
+        <aside className={`${active || space ? "hidden md:flex" : "flex"} w-full md:w-80 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground`}>
           <div className="px-4 pt-4 pb-2 flex items-start gap-1">
             <h1 className="text-xl font-bold leading-tight flex-1 min-w-0">Javiers History Project</h1>
             <Notifications activeId={active?.id ?? null} onOpen={id => { if (id) void openConversation(id); else setTab('news'); }} onSettings={() => setSettings(true)} />
@@ -107,10 +118,14 @@ export function AppShell() {
                   <Button size="sm" className="flex-1" onClick={() => setNewGroup(true)}>+ New group</Button>
                   <Button size="sm" variant="secondary" className="flex-1" onClick={() => setTab("people")}>+ New DM</Button>
                 </div>
+                {isOwner && <Button size="sm" variant="outline" className="mb-1 w-full" onClick={() => setManage(true)}>⚙ Manage website sections</Button>}
+                <SpaceRow on={space?.kind === "apps"} icon="🧩" color="#0ea5e9" title="Apps" sub="Open apps inside the website" onClick={() => openSpace({ kind: "apps" })} />
+                <SpaceRow on={space?.kind === "vms"} icon="🎬" color="#ec4899" title="VMS video scroll" sub="Watch, like and share videos" onClick={() => openSpace({ kind: "vms" })} />
+                {sections.map((sec) => <SpaceRow key={sec.id} on={space?.kind === "section" && space.section.id === sec.id} icon={sec.icon} color={sec.color} title={sec.title} sub={sec.subtitle} onClick={() => openSpace({ kind: "section", section: sec })} />)}
                 {convs.map((c) => {
                   const other = c.members.find((m) => m.id !== me);
                   return (
-                    <button key={c.id} onClick={() => setActive(c)} className={`flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left ${active?.id === c.id ? "bg-sidebar-accent" : "hover:bg-sidebar-accent/60"}`}>
+                    <button key={c.id} onClick={() => { setSpace(null); setActive(c); }} className={`flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left ${active?.id === c.id ? "bg-sidebar-accent" : "hover:bg-sidebar-accent/60"}`}>
                       {c.is_group ? <div className="size-10 rounded-full bg-primary/20 text-primary grid place-items-center font-bold">#</div>
                         : <Avatar path={other?.avatar_url} name={other?.display_name ?? "?"} />}
                       <div className="min-w-0">
@@ -143,8 +158,11 @@ export function AppShell() {
             <button onClick={() => (isAdmin ? setAdminGate(true) : setAdminGate(true))} className="text-[11px] text-muted-foreground hover:text-primary">Admin login</button>
           </div>
         </aside>
-        <main className={`${active ? "flex" : "hidden md:flex"} flex-1 flex-col min-w-0`}>
-          {active ? <ChatView key={active.id} conv={active} onBack={() => setActive(null)} onDeleted={() => { setActive(null); loadConvs(); }} />
+        <main className={`${active || space ? "flex" : "hidden md:flex"} flex-1 flex-col min-w-0`}>
+          {space?.kind === "apps" ? <FrameView title="Apps" url={APPS_URL} onBack={() => setSpace(null)} />
+            : space?.kind === "vms" ? <VmsScroll onBack={() => setSpace(null)} />
+            : space?.kind === "section" ? <FrameView key={space.section.id} title={space.section.title} url={space.section.url} onBack={() => setSpace(null)} />
+            : active ? <ChatView key={active.id} conv={active} onBack={() => setActive(null)} onDeleted={() => { setActive(null); loadConvs(); }} />
             : <div className="m-auto text-center p-6"><h2 className="text-3xl font-bold">Pick a conversation</h2><p className="text-muted-foreground mt-2">Or start a new DM or group.</p></div>}
         </main>
       </div>
@@ -161,6 +179,7 @@ export function AppShell() {
           </form>
         </DialogContent>
       </Dialog>
+      {isOwner && <SectionsManager open={manage} onClose={() => setManage(false)} sections={sections} onChanged={loadSections} />}
       {isAdmin && <AdminPanel open={adminOpen} onClose={() => setAdminOpen(false)} />}
     </AppContext.Provider></PresenceProvider>
   );
@@ -250,5 +269,14 @@ function NewsTab() {
       })}
       {!anns.length && <p className="px-2 text-sm text-muted-foreground">No announcements yet.</p>}
     </div>
+  );
+}
+
+function SpaceRow({ on, icon, color, title, sub, onClick }: { on: boolean; icon: string; color: string; title: string; sub: string; onClick: () => void }) {
+  return (
+    <button onClick={onClick} className={`flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left ${on ? "bg-sidebar-accent" : "hover:bg-sidebar-accent/60"}`}>
+      <div className="size-10 shrink-0 rounded-full grid place-items-center text-lg" style={{ background: color }}>{icon}</div>
+      <div className="min-w-0"><p className="truncate font-semibold">{title}</p>{sub && <p className="truncate text-xs text-muted-foreground">{sub}</p>}</div>
+    </button>
   );
 }

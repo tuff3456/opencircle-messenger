@@ -14,3 +14,7 @@
 - [x] Admin troll options to change others' voices during calls
 
 Call checks used browser-generated microphone and screen media; real Chromebook screen-audio permission and restrictive-network connectivity still depend on the device and network.
+- [x] Device notifications that arrive when the site is closed (published site, after turning them on per device)
+- [x] Apps entry with embedded study site and fullscreen
+- [x] VMS video scroll: upload, like, comment, save, share to DMs
+- [x] Owner @javierferreira with full power and custom link sections
