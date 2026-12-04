@@ -1,0 +1,1 @@
+CREATE INDEX game_creator_access_granted_by_idx ON public.game_creator_access(granted_by);

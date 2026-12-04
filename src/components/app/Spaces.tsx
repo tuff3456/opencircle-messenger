@@ -14,7 +14,7 @@ import { useApp } from "./AppContext";
 
 export const APPS_URL = "https://s3.amazonaws.com/cleverlearning/study";
 export type Section = { id: string; title: string; url: string; icon: string; color: string; subtitle: string; position: number };
-export type Space = { kind: "apps" } | { kind: "vms" } | { kind: "section"; section: Section };
+export type Space = { kind: "apps" } | { kind: "vms" } | { kind: "games" } | { kind: "section"; section: Section };
 
 export function FrameView({ title, url, onBack }: { title: string; url: string; onBack: () => void }) {
   const box = useRef<HTMLDivElement>(null);

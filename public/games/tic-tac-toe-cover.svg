@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" role="img" aria-labelledby="title desc">
+  <title id="title">Tic-Tac-Toe</title><desc id="desc">A golden game grid with X and O marks</desc>
+  <rect width="960" height="540" rx="32" fill="#211e19"/>
+  <circle cx="160" cy="90" r="180" fill="#dca84d" opacity=".12"/><circle cx="850" cy="500" r="240" fill="#dca84d" opacity=".1"/>
+  <g stroke="#e4b65f" stroke-width="14" stroke-linecap="round">
+    <path d="M390 110v320M570 110v320M300 215h360M300 325h360"/>
+  </g>
+  <g fill="none" stroke="#f8e7bf" stroke-width="20" stroke-linecap="round">
+    <path d="M320 130l50 50m0-50-50 50M595 340l50 50m0-50-50 50"/>
+    <circle cx="480" cy="270" r="37"/><circle cx="345" cy="378" r="37"/>
+  </g>
+  <text x="60" y="485" fill="#f8e7bf" font-family="Georgia,serif" font-size="42" font-weight="bold">Tic-Tac-Toe</text>
+</svg>

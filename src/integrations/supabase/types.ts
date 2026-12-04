@@ -222,6 +222,117 @@ export type Database = {
           },
         ]
       }
+      game_creator_access: {
+        Row: {
+          created_at: string
+          granted_by: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          granted_by?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          granted_by?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "game_creator_access_granted_by_fkey"
+            columns: ["granted_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "game_creator_access_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      game_room_members: {
+        Row: {
+          joined_at: string
+          room_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          joined_at?: string
+          room_id: string
+          user_id: string
+        }
+        Update: {
+          joined_at?: string
+          room_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "game_room_members_room_id_fkey"
+            columns: ["room_id"]
+            isOneToOne: false
+            referencedRelation: "game_rooms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "game_room_members_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      game_rooms: {
+        Row: {
+          created_at: string
+          game_id: string
+          host_id: string
+          id: string
+          name: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          game_id: string
+          host_id: string
+          id?: string
+          name: string
+          status?: string
+        }
+        Update: {
+          created_at?: string
+          game_id?: string
+          host_id?: string
+          id?: string
+          name?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "game_rooms_game_id_fkey"
+            columns: ["game_id"]
+            isOneToOne: false
+            referencedRelation: "multiplayer_games"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "game_rooms_host_id_fkey"
+            columns: ["host_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       messages: {
         Row: {
           attachment_name: string | null
@@ -271,6 +382,51 @@ export type Database = {
           {
             foreignKeyName: "messages_sender_id_fkey"
             columns: ["sender_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      multiplayer_games: {
+        Row: {
+          cover_path: string
+          created_at: string
+          created_by: string | null
+          description: string
+          id: string
+          max_players: number
+          source: string
+          source_type: string
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          cover_path: string
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          id?: string
+          max_players?: number
+          source: string
+          source_type: string
+          title: string
+        }
+        Update: {
+          cover_path?: string
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          id?: string
+          max_players?: number
+          source?: string
+          source_type?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "multiplayer_games_created_by_fkey"
+            columns: ["created_by"]
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
@@ -741,7 +897,12 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      can_upload_games: { Args: { _user_id: string }; Returns: boolean }
       claim_admin: { Args: { _code: string }; Returns: boolean }
+      create_game_room: {
+        Args: { _game: string; _name: string }
+        Returns: string
+      }
       create_group: {
         Args: { _members: string[]; _name: string; _private: boolean }
         Returns: string
@@ -756,6 +917,8 @@ export type Database = {
       }
       is_member: { Args: { _conv: string; _user: string }; Returns: boolean }
       is_site_owner: { Args: { _user_id: string }; Returns: boolean }
+      join_game_room: { Args: { _room: string }; Returns: undefined }
+      leave_game_room: { Args: { _room: string }; Returns: undefined }
       people_you_may_know: {
         Args: Record<PropertyKey, never>
         Returns: {

@@ -17,6 +17,7 @@ import { PresenceProvider, OnlineStatus } from "./Presence";
 import { Notifications } from './Notifications';
 import { RefreshCw } from 'lucide-react';
 import { APPS_URL, FrameView, SectionsManager, VmsScroll, type Section, type Space } from './Spaces';
+import { MultiplayerGames } from './MultiplayerGames';
 
 type ConvRow = Conversation & { members: Profile[] };
 type Tab = "chats" | "people" | "groups" | "news";
@@ -121,6 +122,7 @@ export function AppShell() {
                 {isOwner && <Button size="sm" variant="outline" className="mb-1 w-full" onClick={() => setManage(true)}>⚙ Manage website sections</Button>}
                 <SpaceRow on={space?.kind === "apps"} icon="🧩" color="#0ea5e9" title="Apps" sub="Open apps inside the website" onClick={() => openSpace({ kind: "apps" })} />
                 <SpaceRow on={space?.kind === "vms"} icon="🎬" color="#ec4899" title="VMS video scroll" sub="Watch, like and share videos" onClick={() => openSpace({ kind: "vms" })} />
+                <SpaceRow on={space?.kind === "games"} icon="🎮" color="#16a34a" title="Multiplayer games" sub="Create a room and play together" onClick={() => openSpace({ kind: "games" })} />
                 {sections.map((sec) => <SpaceRow key={sec.id} on={space?.kind === "section" && space.section.id === sec.id} icon={sec.icon} color={sec.color} title={sec.title} sub={sec.subtitle} onClick={() => openSpace({ kind: "section", section: sec })} />)}
                 {convs.map((c) => {
                   const other = c.members.find((m) => m.id !== me);
@@ -161,6 +163,7 @@ export function AppShell() {
         <main className={`${active || space ? "flex" : "hidden md:flex"} flex-1 flex-col min-w-0`}>
           {space?.kind === "apps" ? <FrameView title="Apps" url={APPS_URL} onBack={() => setSpace(null)} />
             : space?.kind === "vms" ? <VmsScroll onBack={() => setSpace(null)} />
+            : space?.kind === "games" ? <MultiplayerGames onBack={() => setSpace(null)} />
             : space?.kind === "section" ? <FrameView key={space.section.id} title={space.section.title} url={space.section.url} onBack={() => setSpace(null)} />
             : active ? <ChatView key={active.id} conv={active} onBack={() => setActive(null)} onDeleted={() => { setActive(null); loadConvs(); }} />
             : <div className="m-auto text-center p-6"><h2 className="text-3xl font-bold">Pick a conversation</h2><p className="text-muted-foreground mt-2">Or start a new DM or group.</p></div>}

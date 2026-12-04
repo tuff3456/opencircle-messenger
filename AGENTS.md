@@ -43,4 +43,5 @@ use the editor.
 - Site owner is the profile with username `javierferreira` (usernames are immutable); has_role treats them as admin and is_site_owner gates site_sections writes, so ownership never depends on user-editable data.
 - Device notifications use Web Push without third-party libs: push-only worker at /push-sw.js (no caching), RFC 8291 encryption in src/lib/push.server.ts, VAPID private key in VAPID_PRIVATE_JWK; clients call pushPending after creating notifying rows because DB triggers can't call out.
 - Apps, VMS video scroll and owner sections render as rows in the chat list and open in the main pane; external sites are embedded with an iframe plus a fullscreen button.
+- Multiplayer games use sandboxed single-file HTML iframes and a validated postMessage bridge; the parent owns room presence and Realtime broadcasts so uploaded games never receive account or storage access.
 <!-- AGENT-MEMORY:END -->

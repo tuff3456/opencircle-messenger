@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tic-Tac-Toe</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#211e19;color:#f8e7bf}*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:18px;background:radial-gradient(circle at top,#413722,#211e19 65%)}main{width:min(92vw,520px);text-align:center}h1{font-family:Georgia,serif;font-size:clamp(2rem,8vw,3.4rem);margin:0 0 6px}p{min-height:1.5em;margin:8px 0 16px;color:#dfcfad}.players{font-size:.9rem;min-height:1.3rem}.board{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:auto;aspect-ratio:1}.cell{border:2px solid #826b3d;border-radius:16px;background:#302a20;color:#f8e7bf;font-size:clamp(3rem,15vw,6rem);font-weight:700;cursor:pointer;touch-action:manipulation}.cell:hover:not(:disabled){background:#413722}.cell:disabled{cursor:default}.cell.x{color:#e4b65f}.cell.o{color:#b9d9ce}button.restart{margin-top:18px;border:0;border-radius:999px;background:#e4b65f;color:#211e19;padding:12px 24px;font-weight:800;font-size:1rem;cursor:pointer}.connection{font-size:.78rem;color:#ad9f83}
+</style>
+</head>
+<body><main><h1>Tic-Tac-Toe</h1><div class="players" id="players">Connecting to the room…</div><p id="status" aria-live="polite">Waiting for players</p><div class="board" id="board"></div><button class="restart" id="restart">Restart match</button><div class="connection" id="connection"></div></main>
+<script>
+(() => {
+  let playerId = '', hostId = '', players = [], revision = -1;
+  let state = { board: Array(9).fill(''), turn: 'X', winner: '', revision: 0 };
+  const boardEl = document.getElementById('board'), statusEl = document.getElementById('status'), playersEl = document.getElementById('players');
+  const cells = Array.from({length: 9}, (_, index) => {
+    const b = document.createElement('button'); b.className = 'cell'; b.setAttribute('aria-label', 'Square ' + (index + 1));
+    b.addEventListener('click', () => play(index)); boardEl.appendChild(b); return b;
+  });
+  const isHost = () => playerId && playerId === hostId;
+  const opponent = () => players.find(p => p.id !== hostId);
+  const name = id => players.find(p => p.id === id)?.display_name || 'Player';
+  function result(board) {
+    for (const [a,b,c] of [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]]) {
+      if (board[a] && board[a] === board[b] && board[a] === board[c]) return board[a];
+    }
+    return board.every(Boolean) ? 'Draw' : '';
+  }
+  function send(data, to) { window.parent.postMessage({source:'jhp-game',type:'send',data,...(to ? {to} : {})}, '*'); }
+  function snapshot(to) { if (isHost()) send({kind:'state', state}, to); }
+  function reset() { if (!isHost()) return; state = {board:Array(9).fill(''),turn:'X',winner:'',revision:state.revision+1}; snapshot(); render(); }
+  function play(index) {
+    if (state.winner || state.board[index] || players.length < 2) return;
+    if (isHost()) {
+      if (state.turn !== 'X') return;
+      applyMove(index, 'X');
+    } else if (state.turn === 'O') send({kind:'move', index}, hostId);
+  }
+  function applyMove(index, mark) {
+    if (!isHost() || state.winner || state.board[index] || state.turn !== mark) return;
+    state.board[index] = mark; state.winner = result(state.board); state.turn = mark === 'X' ? 'O' : 'X'; state.revision++;
+    snapshot(); render();
+  }
+  function render() {
+    cells.forEach((cell,i) => { cell.textContent = state.board[i]; cell.className = 'cell ' + state.board[i].toLowerCase(); cell.disabled = !!state.board[i] || !!state.winner || players.length < 2; });
+    const other = opponent(); playersEl.textContent = players.length ? name(hostId) + ' (X)  vs  ' + (other ? other.display_name + ' (O)' : 'waiting…') : 'Connecting…';
+    if (state.winner) statusEl.textContent = state.winner === 'Draw' ? 'Draw!' : state.winner === 'X' ? name(hostId) + ' wins!' : (other?.display_name || 'O') + ' wins!';
+    else if (players.length < 2) statusEl.textContent = 'Waiting for a second player';
+    else statusEl.textContent = (state.turn === 'X' ? name(hostId) : other?.display_name || 'O') + "'s turn · " + state.turn;
+  }
+  document.getElementById('restart').addEventListener('click', () => isHost() ? reset() : send({kind:'restart'}, hostId));
+  window.addEventListener('message', event => {
+    const m = event.data; if (!m || m.source !== 'jhp-site') return;
+    if (m.type === 'init') { playerId = m.playerId; hostId = m.hostId; players = m.players || []; if (isHost()) { state.revision++; snapshot(); } render(); }
+    if (m.type === 'players') {
+      const hadOpponent = players.length >= 2; hostId = m.hostId; players = m.players || [];
+      if (isHost()) { if (!hadOpponent && players.length >= 2) state = {board:Array(9).fill(''),turn:'X',winner:'',revision:state.revision+1}; snapshot(); }
+      render();
+    }
+    if (m.type === 'message') {
+      const d = m.data;
+      if (!d || typeof d !== 'object') return;
+      if (isHost() && m.from !== hostId && d.kind === 'move' && Number.isInteger(d.index) && d.index >= 0 && d.index < 9 && players.some(p => p.id === m.from)) applyMove(d.index, 'O');
+      if (isHost() && m.from !== hostId && d.kind === 'restart' && players.some(p => p.id === m.from)) reset();
+      if (!isHost() && d.kind === 'state' && d.state && Array.isArray(d.state.board) && d.state.board.length === 9 && Number.isInteger(d.state.revision) && d.state.revision > revision) {
+        revision = d.state.revision; state = {board:d.state.board.map(v => v === 'X' || v === 'O' ? v : ''),turn:d.state.turn === 'O' ? 'O' : 'X',winner:['X','O','Draw'].includes(d.state.winner) ? d.state.winner : '',revision}; render();
+      }
+    }
+    if (m.type === 'status') document.getElementById('connection').textContent = m.status === 'connected' ? '' : 'Reconnecting…';
+  });
+  render(); window.parent.postMessage({source:'jhp-game',type:'ready'}, '*');
+})();
+</script></body></html>
