@@ -16,12 +16,12 @@ export const APPS_URL = "https://s3.amazonaws.com/cleverlearning/study";
 export type Section = { id: string; title: string; url: string; icon: string; color: string; subtitle: string; position: number };
 export type Space = { kind: "apps" } | { kind: "vms" } | { kind: "games" } | { kind: "section"; section: Section };
 
-export function FrameView({ title, url, onBack }: { title: string; url: string; onBack: () => void }) {
+export function FrameView({ title, url, onBack, backAlways = false }: { title: string; url: string; onBack: () => void; backAlways?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   return (
     <div className="flex h-full flex-col">
       <header className="flex items-center gap-2 border-b border-border px-3 py-2">
-        <Button variant="ghost" size="icon" className="md:hidden" onClick={onBack} aria-label="Back"><ArrowLeft className="size-4" /></Button>
+        <Button variant="ghost" size="icon" className={backAlways ? "" : "md:hidden"} onClick={onBack} aria-label="Back"><ArrowLeft className="size-4" /></Button>
         <h2 className="flex-1 truncate font-bold">{title}</h2>
         <Button size="sm" variant="outline" onClick={() => window.open(url, "_blank", "noopener")}><ExternalLink className="size-4" />New tab</Button>
         <Button size="sm" onClick={() => void box.current?.requestFullscreen?.()}><Maximize className="size-4" />Fullscreen</Button>

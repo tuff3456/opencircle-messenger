@@ -13,7 +13,9 @@ export function GameRoom({ game, room, onLeave }: { game: MultiplayerGame; room:
   const { user, profile } = useAuth();
   const me = user!.id;
   const uploadedUrl = useSigned(game.source_type === "upload" ? game.source : null);
-  const src = game.source_type === "builtin" ? game.source : uploadedUrl;
+  const src = game.source_type === "builtin" ? game.source : null;
+  const [gameHtml, setGameHtml] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState(false);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
   const channelRef = useRef<RealtimeChannel | null>(null);
@@ -23,6 +25,21 @@ export function GameRoom({ game, room, onLeave }: { game: MultiplayerGame; room:
   onLeaveRef.current = onLeave;
   const [players, setPlayers] = useState<GamePlayer[]>([]);
   const [connection, setConnection] = useState("Joining room…");
+
+  useEffect(() => {
+    if (game.source_type !== "upload" || !uploadedUrl) return;
+    let active = true;
+    setGameHtml(null);
+    setLoadError(false);
+    void fetch(uploadedUrl).then(async response => {
+      if (!response.ok) throw new Error("Game download failed");
+      const html = await response.text();
+      if (active) setGameHtml(html);
+    }).catch(() => {
+      if (active) setLoadError(true);
+    });
+    return () => { active = false; };
+  }, [game.source_type, uploadedUrl]);
 
   function post(packet: Record<string, unknown>) {
     iframeRef.current?.contentWindow?.postMessage({ source: SITE_PACKET_SOURCE, ...packet }, "*");
@@ -149,15 +166,17 @@ export function GameRoom({ game, room, onLeave }: { game: MultiplayerGame; room:
           : <Button size="sm" variant="secondary" onClick={onLeave}>Leave</Button>}
       </header>
       <div ref={frameRef} className="relative flex-1 bg-background">
-        {src ? <iframe
-          ref={iframeRef}
-          title={`${game.title} multiplayer game`}
-          src={src}
-          className="size-full border-0"
-          sandbox="allow-scripts allow-forms allow-pointer-lock"
-          allow="autoplay; fullscreen; gamepad"
-          allowFullScreen
-        /> : <div className="grid h-full place-items-center text-muted-foreground">Loading game…</div>}
+        {loadError ? <div className="grid h-full place-items-center p-6 text-center text-muted-foreground">This game file could not be loaded. Leave the room and try again.</div>
+          : src || gameHtml ? <iframe
+            ref={iframeRef}
+            title={`${game.title} multiplayer game`}
+            src={src ?? undefined}
+            srcDoc={gameHtml ?? undefined}
+            className="size-full border-0"
+            sandbox="allow-scripts allow-forms allow-pointer-lock"
+            allow="autoplay; fullscreen; gamepad"
+            allowFullScreen
+          /> : <div className="grid h-full place-items-center text-muted-foreground">Loading game…</div>}
       </div>
     </div>
   );

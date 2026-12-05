@@ -18,7 +18,7 @@ Call checks used browser-generated microphone and screen media; real Chromebook 
 - [x] Apps entry with embedded study site and fullscreen
 - [x] VMS video scroll: upload, like, comment, save, share to DMs
 - [x] Owner @javierferreira with full power and custom link sections
-- [ ] Add Multiplayer games with hosted HTML uploads, covers, link embeds, and fullscreen play
-- [ ] Add site-hosted multiplayer rooms and a built-in playable game
-- [ ] Add owner-managed game creator access and a copyable AI integration prompt
-- [ ] Verify game uploads, permissions, room joining, and two-player messaging
+- [x] Add Multiplayer games with hosted HTML uploads, covers, link embeds, and fullscreen play
+- [x] Add site-hosted multiplayer rooms and a built-in playable game
+- [x] Add owner-managed game creator access and a copyable AI integration prompt
+- [x] Verify game uploads, creator permissions, room joining, links, and two-player messaging

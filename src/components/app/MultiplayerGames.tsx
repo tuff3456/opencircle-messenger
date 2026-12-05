@@ -81,7 +81,7 @@ export function MultiplayerGames({ onBack }: { onBack: () => void }) {
     void load();
   }
 
-  if (linked) return <FrameView title={linked.title} url={linked.source} onBack={() => setLinked(null)} />;
+  if (linked) return <FrameView title={linked.title} url={linked.source} onBack={() => setLinked(null)} backAlways />;
   if (room && selected) return <GameRoom key={room.id} game={selected} room={room} onLeave={() => { setRoom(null); void load(); }} />;
 
   if (selected) {
