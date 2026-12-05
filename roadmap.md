@@ -22,3 +22,5 @@ Call checks used browser-generated microphone and screen media; real Chromebook 
 - [x] Add site-hosted multiplayer rooms and a built-in playable game
 - [x] Add owner-managed game creator access and a copyable AI integration prompt
 - [x] Verify game uploads, creator permissions, room joining, links, and two-player messaging
+- [ ] Add per-game edit grants, including HTML code replacement without delete or ownership rights
+- [ ] Verify explicit editors can edit code while unrelated users cannot

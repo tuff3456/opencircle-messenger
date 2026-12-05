@@ -256,6 +256,50 @@ export type Database = {
           },
         ]
       }
+      game_edit_access: {
+        Row: {
+          created_at: string
+          game_id: string
+          granted_by: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          game_id: string
+          granted_by?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          game_id?: string
+          granted_by?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "game_edit_access_game_id_fkey"
+            columns: ["game_id"]
+            isOneToOne: false
+            referencedRelation: "multiplayer_games"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "game_edit_access_granted_by_fkey"
+            columns: ["granted_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "game_edit_access_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       game_room_members: {
         Row: {
           joined_at: string
@@ -897,6 +941,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      can_edit_game: {
+        Args: { _game_id: string; _user_id: string }
+        Returns: boolean
+      }
       can_upload_games: { Args: { _user_id: string }; Returns: boolean }
       claim_admin: { Args: { _code: string }; Returns: boolean }
       create_game_room: {

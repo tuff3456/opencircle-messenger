@@ -3,6 +3,15 @@ export const SITE_PACKET_SOURCE = "jhp-site";
 export const MAX_GAME_PACKET_BYTES = 32_768;
 
 export type GamePlayer = { id: string; username: string; display_name: string };
+
+export function gamePermissions({ isOwner, isCreator, hasEditGrant }: { isOwner: boolean; isCreator: boolean; hasEditGrant: boolean }) {
+  return {
+    canEdit: isOwner || isCreator || hasEditGrant,
+    canDelete: isOwner || isCreator,
+    canManageEditors: isOwner || isCreator,
+  };
+}
+
 export type GamePacket =
   | { source: typeof GAME_PACKET_SOURCE; type: "ready" }
   | { source: typeof GAME_PACKET_SOURCE; type: "send"; data: unknown; to?: string };

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, Bot, Copy, Expand, Pencil, Plus, RefreshCw, Trash2, Upload, Users } from "lucide-react";
+import { ArrowLeft, Bot, Copy, Expand, Pencil, Plus, RefreshCw, Trash2, Upload, UserPlus, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -7,7 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { db, uploadFile, type Profile } from "@/lib/db";
 import { useAuth } from "@/lib/auth";
-import { AI_GAME_PROMPT } from "@/lib/multiplayer";
+import { AI_GAME_PROMPT, gamePermissions } from "@/lib/multiplayer";
 import { useSigned } from "./Media";
 import { UserPicker } from "./UserPicker";
 import { FrameView } from "./Spaces";
@@ -35,6 +35,8 @@ export function MultiplayerGames({ onBack }: { onBack: () => void }) {
   const [rooms, setRooms] = useState<GameRoomRecord[]>([]);
   const [members, setMembers] = useState<Member[]>([]);
   const [canUpload, setCanUpload] = useState(false);
+  const [editableGameIds, setEditableGameIds] = useState<Set<string>>(new Set());
+  const [editAccessGame, setEditAccessGame] = useState<MultiplayerGame | null>(null);
   const [selected, setSelected] = useState<MultiplayerGame | null>(null);
   const [room, setRoom] = useState<GameRoomRecord | null>(null);
   const [linked, setLinked] = useState<MultiplayerGame | null>(null);
@@ -45,13 +47,15 @@ export function MultiplayerGames({ onBack }: { onBack: () => void }) {
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
-    const [{ data: gameRows }, { data: access }, { data: roomRows }] = await Promise.all([
+    const [{ data: gameRows }, { data: access }, { data: roomRows }, { data: editAccess }] = await Promise.all([
       db.from("multiplayer_games").select("*").order("created_at"),
       db.from("game_creator_access").select("user_id").eq("user_id", me).maybeSingle(),
       db.from("game_rooms").select("*").eq("status", "open").order("created_at", { ascending: false }),
+      db.from("game_edit_access").select("game_id").eq("user_id", me),
     ]);
     setGames(gameRows ?? []);
     setCanUpload(!!access);
+    setEditableGameIds(new Set((editAccess ?? []).map((row: { game_id: string }) => row.game_id)));
     const rs: GameRoomRecord[] = roomRows ?? [];
     setRooms(rs);
     const ids = rs.map(r => r.id);
@@ -134,7 +138,9 @@ export function MultiplayerGames({ onBack }: { onBack: () => void }) {
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {games.map(game => {
             const openCount = rooms.filter(r => r.game_id === game.id).length;
-            const manageable = isOwner || (!!game.created_by && game.created_by === me && canUpload);
+            const ownGame = game.created_by === me;
+            const permissions = gamePermissions({ isOwner, isCreator: ownGame, hasEditGrant: editableGameIds.has(game.id) });
+            const manageable = permissions.canEdit;
             return <article key={game.id} className="overflow-hidden rounded-xl border border-border bg-card">
               <div className="aspect-video overflow-hidden bg-muted"><GameCover path={game.cover_path} title={game.title} /></div>
               <div className="space-y-3 p-4">
@@ -142,8 +148,9 @@ export function MultiplayerGames({ onBack }: { onBack: () => void }) {
                 <p className="text-xs text-muted-foreground">{game.source_type === "link" ? "Linked website" : "Hosted HTML"} · {game.source_type === "link" ? "Opens in this website" : `2–${game.max_players} players · ${openCount} open ${openCount === 1 ? "room" : "rooms"}`}</p>
                 <div className="flex flex-wrap gap-2">
                   <Button className="flex-1" onClick={() => game.source_type === "link" ? setLinked(game) : setSelected(game)}>{game.source_type === "link" ? <Expand className="size-4" /> : <Users className="size-4" />}{game.source_type === "link" ? "Play" : "Rooms"}</Button>
-                  {manageable && <><Button size="icon" variant="outline" aria-label={`Edit ${game.title}`} onClick={() => setEditor(game)}><Pencil className="size-4" /></Button>
-                    <Button size="icon" variant="ghost" aria-label={`Delete ${game.title}`} onClick={() => void deleteGame(game)}><Trash2 className="size-4" /></Button></>}
+                  {manageable && <Button size="icon" variant="outline" aria-label={`Edit ${game.title}`} onClick={() => setEditor(game)}><Pencil className="size-4" /></Button>}
+                  {permissions.canManageEditors && <Button size="icon" variant="outline" aria-label={`Manage editors for ${game.title}`} onClick={() => setEditAccessGame(game)}><UserPlus className="size-4" /></Button>}
+                  {permissions.canDelete && <Button size="icon" variant="ghost" aria-label={`Delete ${game.title}`} onClick={() => void deleteGame(game)}><Trash2 className="size-4" /></Button>}
                 </div>
               </div>
             </article>;
@@ -153,6 +160,7 @@ export function MultiplayerGames({ onBack }: { onBack: () => void }) {
       </div>
       <GameEditorDialog key={editor === "new" ? "new" : editor?.id ?? "closed"} editor={editor} onClose={() => setEditor(null)} onSaved={() => { setEditor(null); void load(); }} />
       <PromptDialog open={promptOpen} onClose={() => setPromptOpen(false)} />
+      <GameEditorsDialog game={editAccessGame} onClose={() => setEditAccessGame(null)} />
       {isOwner && <AccessDialog open={accessOpen} onClose={() => setAccessOpen(false)} />}
     </div>
   );
@@ -210,7 +218,7 @@ function GameEditorDialog({ editor, onClose, onSaved }: { editor: MultiplayerGam
         <Textarea placeholder="How to play" value={description} onChange={e => setDescription(e.target.value)} maxLength={500} />
         <label className="block text-sm font-semibold">Maximum players<Input type="number" min={2} max={32} value={maxPlayers} onChange={e => setMaxPlayers(Math.max(2, Math.min(32, Number(e.target.value))))} /></label>
         {!existing && <label className="block text-sm font-semibold">Game source<select className="mt-1 flex h-10 w-full rounded-md border border-input bg-background px-3" value={kind} onChange={e => setKind(e.target.value as "upload" | "link")}><option value="upload">Upload HTML — uses this site's multiplayer</option><option value="link">Link — embed another website</option></select></label>}
-        {kind === "upload" && <label className="block text-sm font-semibold">Self-contained HTML file<Input type="file" accept=".html,.htm,text/html" onChange={e => setHtml(e.target.files?.[0] ?? null)} /><span className="mt-1 block text-xs font-normal text-muted-foreground">One HTML file, up to 2 MB. Use the AI game prompt so it understands rooms and messages.</span></label>}
+        {kind === "upload" && <label className="block text-sm font-semibold">Self-contained HTML file<Input type="file" accept=".html,.htm,text/html" onChange={e => setHtml(e.target.files?.[0] ?? null)} /><span className="mt-1 block text-xs font-normal text-muted-foreground">One HTML file, up to 2 MB. {existing ? "Choose a replacement to edit the game's code, or leave empty to keep it." : "Use the AI game prompt so it understands rooms and messages."}</span></label>}
         {kind === "link" && <Input placeholder="https://example.com/game" value={url} onChange={e => setUrl(e.target.value)} />}
         {kind === "builtin" && <p className="text-sm text-muted-foreground">This built-in game stays hosted by the website. You can change its title, instructions, cover, and player limit.</p>}
         <label className="block text-sm font-semibold">Cover image<Input type="file" accept="image/*" onChange={e => setCover(e.target.files?.[0] ?? null)} /><span className="mt-1 block text-xs font-normal text-muted-foreground">A 16:9 image works best. {existing ? "Leave empty to keep the current cover." : ""}</span></label>
@@ -252,11 +260,39 @@ function AccessDialog({ open, onClose }: { open: boolean; onClose: () => void })
   return <Dialog open={open} onOpenChange={value => !value && onClose()}>
     <DialogContent className="max-h-[85vh] overflow-y-auto">
       <DialogHeader><DialogTitle>Game upload access</DialogTitle></DialogHeader>
-      <p className="text-sm text-muted-foreground">These people can add games and edit or delete only their own games. You keep full control.</p>
+      <p className="text-sm text-muted-foreground">These people can add games and always edit or delete their own. To let them edit someone else's game, use that game's Editors button.</p>
       <UserPicker onPick={grant} exclude={[user!.id, ...rows.map(r => r.user_id)]} placeholder="Search for someone to allow…" />
       <div className="divide-y divide-border">
         {rows.map(r => <div key={r.user_id} className="flex items-center gap-2 py-2"><div className="min-w-0 flex-1"><p className="truncate font-semibold">{r.profiles?.display_name ?? "User"}</p><p className="text-xs text-muted-foreground">@{r.profiles?.username ?? "unknown"}</p></div><Button size="sm" variant="outline" onClick={async () => { const { error } = await db.from("game_creator_access").delete().eq("user_id", r.user_id); if (error) toast.error(error.message); else void load(); }}>Remove access</Button></div>)}
         {!rows.length && <p className="py-4 text-sm text-muted-foreground">Only you can add games right now.</p>}
+      </div>
+    </DialogContent>
+  </Dialog>;
+}
+
+function GameEditorsDialog({ game, onClose }: { game: MultiplayerGame | null; onClose: () => void }) {
+  const { user } = useAuth();
+  const [rows, setRows] = useState<{ user_id: string; profiles: Profile | null }[]>([]);
+  const load = useCallback(async () => {
+    if (!game) return;
+    const { data } = await db.from("game_edit_access").select("user_id, profiles(*)").eq("game_id", game.id).order("created_at");
+    setRows(data ?? []);
+  }, [game]);
+  useEffect(() => { setRows([]); void load(); }, [load]);
+  async function grant(p: Profile) {
+    if (!game) return;
+    const { error } = await db.from("game_edit_access").insert({ game_id: game.id, user_id: p.id, granted_by: user!.id });
+    if (error) return void toast.error(error.message);
+    toast.success(`@${p.username} can now edit ${game.title}`); void load();
+  }
+  return <Dialog open={!!game} onOpenChange={open => !open && onClose()}>
+    <DialogContent className="max-h-[85vh] overflow-y-auto">
+      <DialogHeader><DialogTitle>Editors for {game?.title}</DialogTitle></DialogHeader>
+      <p className="text-sm text-muted-foreground">Editors can change the details, cover, link, or uploaded HTML code. They cannot delete the game, transfer ownership, or manage other editors.</p>
+      {game && <UserPicker onPick={grant} exclude={[user!.id, ...(game.created_by ? [game.created_by] : []), ...rows.map(r => r.user_id)]} placeholder="Search for someone to add as an editor…" />}
+      <div className="divide-y divide-border">
+        {rows.map(r => <div key={r.user_id} className="flex items-center gap-2 py-2"><div className="min-w-0 flex-1"><p className="truncate font-semibold">{r.profiles?.display_name ?? "User"}</p><p className="text-xs text-muted-foreground">@{r.profiles?.username ?? "unknown"}</p></div><Button size="sm" variant="outline" onClick={async () => { if (!game) return; const { error } = await db.from("game_edit_access").delete().eq("game_id", game.id).eq("user_id", r.user_id); if (error) toast.error(error.message); else void load(); }}>Remove editor</Button></div>)}
+        {!rows.length && <p className="py-4 text-sm text-muted-foreground">No additional editors yet.</p>}
       </div>
     </DialogContent>
   </Dialog>;
