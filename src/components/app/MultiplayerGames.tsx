@@ -158,7 +158,7 @@ export function MultiplayerGames({ onBack }: { onBack: () => void }) {
         </div>
         {!games.length && <div className="grid h-full place-items-center text-center text-muted-foreground"><p>No games yet.{(isOwner || canUpload) ? " Add the first one." : ""}</p></div>}
       </div>
-      <GameEditorDialog key={editor === "new" ? "new" : editor?.id ?? "closed"} editor={editor} onClose={() => setEditor(null)} onSaved={() => { setEditor(null); void load(); }} />
+      <GameEditorDialog key={editor === "new" ? "new" : editor?.id ?? "closed"} editor={editor} onClose={() => setEditor(null)} onSaved={async () => { await load(); setEditor(null); }} />
       <PromptDialog open={promptOpen} onClose={() => setPromptOpen(false)} />
       <GameEditorsDialog game={editAccessGame} onClose={() => setEditAccessGame(null)} />
       {isOwner && <AccessDialog open={accessOpen} onClose={() => setAccessOpen(false)} />}
@@ -172,7 +172,7 @@ function GameCover({ path, title }: { path: string; title: string }) {
   return url ? <img src={url} alt={`${title} cover`} className="size-full object-cover" /> : <div className="grid h-full place-items-center text-muted-foreground">Loading cover…</div>;
 }
 
-function GameEditorDialog({ editor, onClose, onSaved }: { editor: MultiplayerGame | null | "new"; onClose: () => void; onSaved: () => void }) {
+function GameEditorDialog({ editor, onClose, onSaved }: { editor: MultiplayerGame | null | "new"; onClose: () => void; onSaved: () => void | Promise<void> }) {
   const { user } = useAuth();
   const existing = editor && editor !== "new" ? editor : null;
   const [title, setTitle] = useState(existing?.title ?? "");
@@ -205,7 +205,7 @@ function GameEditorDialog({ editor, onClose, onSaved }: { editor: MultiplayerGam
         : await db.from("multiplayer_games").insert({ ...row, created_by: user!.id });
       if (error) throw error;
       toast.success(existing ? "Game updated" : "Game added");
-      onSaved();
+      await onSaved();
     } catch (error) { toast.error(error instanceof Error ? error.message : "Could not save the game"); }
     finally { setBusy(false); }
   }
@@ -248,7 +248,7 @@ function AccessDialog({ open, onClose }: { open: boolean; onClose: () => void })
   const [rows, setRows] = useState<{ user_id: string; profiles: Profile | null }[]>([]);
   const load = useCallback(async () => {
     if (!open) return;
-    const { data } = await db.from("game_creator_access").select("user_id, profiles(*)").order("created_at");
+    const { data } = await db.from("game_creator_access").select("user_id, profiles!game_creator_access_user_id_fkey(*)").order("created_at");
     setRows(data ?? []);
   }, [open]);
   useEffect(() => { void load(); }, [load]);
@@ -275,7 +275,7 @@ function GameEditorsDialog({ game, onClose }: { game: MultiplayerGame | null; on
   const [rows, setRows] = useState<{ user_id: string; profiles: Profile | null }[]>([]);
   const load = useCallback(async () => {
     if (!game) return;
-    const { data } = await db.from("game_edit_access").select("user_id, profiles(*)").eq("game_id", game.id).order("created_at");
+    const { data } = await db.from("game_edit_access").select("user_id, profiles!game_edit_access_user_id_fkey(*)").eq("game_id", game.id).order("created_at");
     setRows(data ?? []);
   }, [game]);
   useEffect(() => { setRows([]); void load(); }, [load]);
